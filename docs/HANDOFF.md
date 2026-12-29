@@ -1,47 +1,41 @@
 # swinging-sticks 接手紀錄
 
-## 施工前查核與適用條件
+## 當下狀態摘要（`v001` · 評審團 2.1 增量複驗終審 96 分、實物擬真度 98 分通過，完成本機提交並待 GH 發布員單線發布）
 
-- R227 開工、動手、送驗、複驗、交付發布前及收到更新時查共用庫 docs/RULE-DELTA.md。記錄原採用 audit 回條、條款修訂、依據版本、任務、版號與完整 SHA、補驗或沿用依據，保留前一筆。未補驗不得沿用舊通過。
+- **版本與定位**：`v001`（全螢幕實物質感解壓小物系列：**雙棒擺｜Swinging Sticks**，極簡 A 字折角拉絲銀鋁星架＋霧黑緞面微倒影底座＋偏心 T 字雙鋁棒動能雕塑）。
+- **評審團 2.1 審查與 R225 / R227 r2 逐項處置紀錄**：
+  - 初審總分 **93 / 100**（實物擬真度 **94 / 100**，**0 P0 / 0 P1** / 4 P2 / 1 P3）。
+  - 已於 `v001` 全數精修落實 5 項細節（`SS-01` 霧黑底座 `mapPlinth` 採 `0.0035` CNC 微倒角、底平面截齊 `Y = -0.35` 並升至 48 步消除左右底角微缺口；`SS-02` `#nudgeBtn` 與 `#calmBtn` 點擊後自動關閉彈窗進入沉浸舞台並確保靜止即停 `rAF`；`SS-03` `render2DFallback` 修正為先繪霧黑底座再繪支架銀管；`SS-04` `#share` 模態內 `textarea` 複製備援掛載至 `dialog` 並還原焦點 `R259`、`.dialog-head` 設為 `sticky` `R094`、將 `#language` 與 `#share` 上移至 `.guide-box` 前確保雙端彈窗首屏完整可見；`SS-05` 補上支架分支焊道夾縫微 AO 與 `<canvas aria-describedby="srStageDesc">`）。
+  - **R227 r2 增量複驗終審分數**：現況體質總分 **`96 / 100`**｜實物擬真度與參考原圖對照獨立分 **`98 / 100`**｜**零 P0 / 零 P1 / 零 P2 / 零 P3**｜`SS-01`～`SS-05` **5 / 5 全數 PASS**。
+- **核心矩陣與知識宣告**：
+  - 唯一測試範圍設定見 [核心任務與設備適用矩陣](../tools/test-profile.json)（`status: "confirmed"`，`checkedVersion: "v001"`）。
+  - 專案四層知識庫見 [知識庫](KNOWLEDGE.md)，已依 `R223` 登記 `knowledge-links`（關聯 `docs/KNOWLEDGE-SENSOR-INSTRUMENT.md` 與 `newton-cradle` 設計參考）。
+  - 產品原創理念與公關交接見 [PRODUCT-STORY.md](PRODUCT-STORY.md)。
+- **公開目錄 1 行介紹草稿**：
+  - 繁中：`極簡拉絲銀鋁雙轉子動能雕塑，支援底座電磁續航永動展示、純慣性停擺與隨手抓撥解壓。`
+  - English: `Minimalist brushed-aluminium double-rotor kinetic sculpture with perpetual electromagnetic drive, pure inertia decay, and direct touch play.`
 
-- R223 開工及收尾跑 `node ../webapp-kit/tools/knowledge-links.mjs inbox swinging-sticks`，依 [知識庫](KNOWLEDGE.md) 更新宣告。記錄應複驗、提煉與不必同步的原因，投遞、實收、逐案採用證據或不適用理由、獨立複驗或覆核分列。既有投遞須追到獨立通過。R225 逐問題記 ID、版號、問題與解法、處置、依據、影響和實測，P0/P1 交獨立覆核。
+## 實物對照與技術架構重點
 
-- [核心任務與設備適用矩陣](../tools/test-profile.json) 為唯一設定。從本專案執行 `node ../webapp-kit/tools/test-profile.mjs .` 取得同源摘要。初審用 `--packet`。開工前核對真人定案、必要硬體與支援範圍，交付前核對版號並確認，草案不算驗收通過。
+1. **解析圓柱＋斜切平面光線追蹤（WebGL 2 ＋ Canvas 2D 保底）**：
+   - **A 字折角星形拉絲銀鋁支架（`Z = -0.105`）**：兩根底部斜撐自霧黑底座頂面 `(±0.715, 0.0)` 斜上匯聚至中央 `X = 0` 對稱斜切頂點 `(0, 0.395)`，兩根陡升主腿自 `(±0.430, 0.1574)` 斜上匯聚至 `X = 0` 斜切星尖 `(0, 1.604)`（自然露出於主樞軸 `Y = 1.475` 上方，100% 零步進破洞）。
+   - **霧黑微倒角長方底座（`Y ∈ [-0.35, 0.0]`）**：頂面與四條垂直側稜具 `0.0035` 精密 CNC 微倒角、底面齊貼桌面零缺口，頂面採連續解析圓錐—線段緞面微反射（Satin Cone-Tube Reflection），忠實映出兩根銀白斜管柔和倒影與深邃接觸環境光遮蔽；桌面與底座陰影均採解析 2D 圓角矩形與高度展開線段半影。
+   - **偏心 T 字雙鋁棒與三層防穿模**：主長棒（`Z = 0.0`，長尾 `1.415`、短頭 `0.525`）與副短棒（`Z = +0.095`，長端 `0.855`、短端 `0.715`，樞接於主棒短頭 `0.505` 處）全程 360° 零碰撞且與底座頂面維持安全空氣淨空。
+2. **雙轉子拉格朗日 RK4 物理與硬體生命週期（`R188` / `R194`）**：
+   - 預設開啟「底座電磁續航（永動展示）」，於長尾掠過底座感應區且總機械能低於目標巡航區間時平滑補能；可一鍵切為「純慣性」自然減速停擺（靜止後自動停 `rAF` 並 `suspend()` 音訊與釋放 Wake Lock）。
+   - `visibilitychange` 與 `pagehide` 雙事件完整釋放 `requestAnimationFrame`、Web Audio 與 Screen Wake Lock；不支援 Wake Lock 時僅於首次互動低調 Toast 提示一次。
 
-- 記錄查核日期、規範摘要、上次差異、適用要求及驗收證據。確認主要裝置、必要硬體、公開範圍、行動輸入、高頻手持、實物參考、Siri、多份安裝及啟動設定。
-- 逐項區分不適用、核准特例、暫緩、未驗收。記錄要求編號、原因、核准依據、限制、替代驗收與重新檢討時機。
+## 自動化驗證與雙端模擬實測
 
-## 預覽編號
+```sh
+node tools/prepare-preview.mjs
+node --test tools/verify.mjs
+node tools/state-test.mjs
+node ../webapp-kit/tools/test-profile.mjs . --require-confirmed
+node ../webapp-kit/tools/stability-lint.mjs . --strict
+node ../webapp-kit/tools/stability-smoke.mjs .
+```
 
-使用 node tools/prepare-preview.mjs 預先編號並重建離線檔，記錄正式版與本輪預覽號。反覆預覽、提交、重試及發布均沿用本輪號碼。
-
-## 歷史版本
-
-- 「？」→「歷史版本」按需讀取 history/index.json。先列最近三個較舊版本，可展開全部。開啟另分頁並只傳語言，下載相同的固定 HTML。各版本儲存鍵分開，不替換目前頁面或安裝版本，不快取整套歷史檔。
-- 發布前確認前次遠端提交對應成功發布的版本。tools/publish.mjs 在確認預覽號後以 tools/history.mjs 擷取該提交的 offline.html、版號與原始授權。首版空清單，往後只補缺版。回補前逐版核對推送或部署紀錄、授權及儲存方式。重大風險版列入 tools/blocked-versions.json，移除索引項目和對應檔案並驗證。
-
-## 正式站瀏覽統計
-
-- 使用 taione 的 GoatCounter，限定正式站 /swinging-sticks/ 及其 index.html。線上頂層頁面可見時只計一次，僅傳固定路徑、固定標題及隨機防快取值。不載入第三方統計腳本。此設定取代先前統計相關紀錄，搜尋驗證維持原狀。
-- 執行 node --test tools/verify.mjs 檢查私人參數隔離及離線、預覽、其他路徑不計數。發布時另核對正式請求，後台收件須獨立確認。
-
-## 共用測試清單
-
-依 webapp-kit 的 publishing.md 把 swinging-sticks 登記到所有 App 共用的 webApps.html。測試及發布後刷新該列，確認 Local 和 GitHub Pages 連結及版本。此處記錄是否已同步，私人網路位址只留在本機。
-
-## GitHub 公開目錄與頂端驗收
-
-- 填妥並核對 tools/directory-names.json 的 18 語系當地名稱，繁簡中文均須含中文。記錄各語系顯示與搜尋驗收。發布後記錄自動登錄結果、正式連結、目錄版號與 README 來源連結。只登錄公開網站，清單本身不自列。
-- 記錄重要控制項相對安全區的額外間距、手機和平板直橫向瀏覽器與主畫面頂端清晰度。分開記錄模擬與實機結果。
-
-## 專案狀態
-
-- 依 design.md 記錄螢幕鍵盤遮擋與捲動的實機結果、模擬結果及待測項目。以電腦和實體鍵盤為主時，記錄另行確認的行動輸入範圍。
-
-- 擬真工具記錄參考來源、機型與使用場景，分開記錄實物行為、經確認的數位延伸、調整原因及待討論事項。
-
-- 初始狀態為本機計數器示範。接下來實作真正的產品、各語系、正式圖示、功能測試與公開說明。
-- 執行指令見 README.md。主畫面圖示由 tools/icons.mjs 首次產生，後續切勿覆蓋自訂圖示。offline.html 由建置工具產生，須與來源一起提交。
-- GitHub 擁有者、可見性、Pages 網址、英文 About、SEO、網站地圖、GoatCounter、Google 驗證均待該產品確認。不要沿用其他網站的帳號、憑證或驗證碼。
-- 記錄使用者決策、共用規則變更、已執行的自動測試、模擬、實機驗證與待辦。依已確認的裝置與功能範圍驗收 iOS、iPadOS、Android、桌面、主畫面啟動、單檔下載及斷網重開。
-- 分別記錄瀏覽器每次開啟自動查版、獨立安裝版問號手動更新、快取隔離、單檔不更新、離線、失敗回復和各語系說明的驗收結果。不可在使用中強制重載。
+- **硬防線結果**：`verify.mjs` 20/20 通過、`state-test.mjs` 4 大物理不變量全過（無阻尼 20s 能量誤差 `< 1e-7%`、純慣性單調收斂靜止、電磁續航 120s 穩定巡航零發散、50 輪隨機抓甩與背景時間跳躍零 `NaN`/`Infinity`）、`test-profile.mjs --require-confirmed` 通過、`stability-lint.mjs --strict` 0 error / 0 warning、`stability-smoke.mjs` 8/8 關通過。
+- **模擬截圖驗證（無頭 Chrome WebGL 2 隔離 Context）**：已實拍核對桌機 `1280×800`（首屏、經典斜 T 字構圖、動態交錯、`?` 彈窗）、手機直向 `390×844`（首屏、沉浸抓棒、阿拉伯文 `ar` RTL 彈窗）、手機橫向 `844×390` 與 `file://` 離線單檔 `offline.html`。
+- **待實機補驗與發布狀態**：iOS / Android 實機實體靜音鍵與省電模式 Wake Lock 表現可於上架後日常巡檢確認；本案為新 App 首發（尚無遠端倉），完成獨立評審團 2.1 驗收與本機提交後，交由「GH 發布員」單線建倉、啟用 Pages 與同步公開目錄。

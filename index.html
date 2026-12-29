@@ -4,12 +4,62 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
-  <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="swinging-sticks — a simple offline counter for phones, tablets and desktops.">
+  <meta name="theme-color" content="#e6e3dc">
+  <meta name="description" content="Swinging Sticks — a minimalist brushed-aluminium double-rotor kinetic desk sculpture on a chevron A-frame stand and matte black plinth.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="swinging-sticks">
-  <meta property="og:description" content="swinging-sticks — a simple offline counter for phones, tablets and desktops.">
-  <title>swinging-sticks</title>
+  <meta property="og:title" content="Swinging Sticks">
+  <meta property="og:description" content="Swinging Sticks — a minimalist brushed-aluminium double-rotor kinetic desk sculpture on a chevron A-frame stand and matte black plinth.">
+  <title>Swinging Sticks</title>
+  <script>
+    (() => {
+      const titles = {
+        en: 'Swinging Sticks',
+        'zh-TW': '\u96d9\u68d2\u64fa',
+        'zh-CN': '\u53cc\u68d2\u6446',
+        ja: '\u30b9\u30a6\u30a3\u30f3\u30ae\u30f3\u30b0\u30fb\u30b9\u30c6\u30a3\u30c3\u30af\u30b9',
+        ko: '\uc2a4\uc719\uc789 \uc2a4\ud2f1',
+        es: 'Varillas Oscilantes',
+        pt: 'Hastes Oscilantes',
+        fr: 'B\u00e2tons Oscillants',
+        de: 'Swinging Sticks',
+        it: 'Aste Oscillanti',
+        ru: '\u0414\u0432\u043e\u0439\u043d\u043e\u0439 \u043c\u0430\u044f\u0442\u043d\u0438\u043a-\u0441\u043a\u0443\u043b\u044c\u043f\u0442\u0443\u0440\u0430',
+        tr: 'Sal\u0131nan \u00c7ubuklar',
+        ar: '\u0627\u0644\u0642\u0636\u0628\u0627\u0646 \u0627\u0644\u0645\u062a\u0623\u0631\u062c\u062d\u0629',
+        hi: '\u0938\u094d\u0935\u093f\u0902\u0917\u093f\u0902\u0917 \u0938\u094d\u091f\u093f\u0915\u094d\u0938',
+        bn: '\u09b8\u09c1\u0987\u0982\u0997\u09bf\u0982 \u09b8\u09cd\u099f\u09bf\u0995\u09b8',
+        id: 'Tongkat Ayun',
+        vi: 'Thanh L\u1eafc K\u00e9p',
+        th: '\u0e41\u0e17\u0e48\u0e07\u0e41\u0e01\u0e27\u0e48\u0e07\u0e04\u0e39\u0e48'
+      };
+      const match = tag => {
+        if (!tag || typeof tag !== 'string') return '';
+        const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+        if (base === 'zh') {
+          if (parts.includes('hant')) return 'zh-TW';
+          if (parts.includes('hans')) return 'zh-CN';
+          return parts.some(p => p === 'tw' || p === 'hk' || p === 'mo') ? 'zh-TW' : 'zh-CN';
+        }
+        return Object.prototype.hasOwnProperty.call(titles, base) ? base : '';
+      };
+      let code = '';
+      try { code = match(new URLSearchParams(location.search).get('lang')); } catch {}
+      if (!code) {
+        try { code = match(localStorage.getItem('swinging-sticks.language')); } catch {}
+      }
+      if (!code) {
+        try {
+          const primary = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+          code = match(primary);
+        } catch {}
+      }
+      code = code || 'en';
+      document.documentElement.lang = code;
+      document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+      document.documentElement.dataset.bootTitle = titles[code] || titles.en;
+      document.title = titles[code] || titles.en;
+    })();
+  </script>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -24,29 +74,94 @@
   <!-- /web:head -->
 </head>
 <body>
-  <main>
-    <header>
-      <strong dir="ltr">swinging-sticks</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+  <main id="viewport">
+    <canvas id="stage" role="img" aria-label="Swinging Sticks" aria-describedby="srStageDesc"></canvas>
+    <p id="srStageDesc" class="sr-only" data-text="stageAria">Swinging Sticks brushed-aluminium double-rotor kinetic sculpture. Drag or flick either aluminium rod to change its trajectory.</p>
+    <header id="chrome">
+      <div class="brand-cluster">
+        <strong id="appTitle" data-text="title">Swinging Sticks</strong>
+        <script>
+          (() => {
+            const t = document.documentElement.dataset.bootTitle;
+            if (t) document.getElementById('appTitle').textContent = t;
+          })();
+        </script>
+        <span class="meta-line" dir="ltr"><small id="version">v001</small> <small class="byline">by TaiOne</small></span>
+      </div>
+      <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
+    <noscript>
+      <p class="noscript-card">Swinging Sticks requires JavaScript and WebGL or Canvas to simulate the double-rotor kinetic sculpture.</p>
+    </noscript>
   </main>
-  <dialog aria-labelledby="guide">
-    <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <div class="dialog-title-wrap">
+        <h2 id="guide" data-text="help">Help</h2>
+        <span class="dialog-meta" dir="ltr"><span id="dialogVersion">v001</span> by TaiOne</span>
+      </div>
       <button id="close" aria-label="Close">×</button>
     </form>
+    <div class="control-list">
+      <button id="driveBtn" class="control-btn" type="button" aria-pressed="true">
+        <span class="control-lead">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 19h16M7 19l5-13 5 13M8.5 15.5L12 13l3.5 2.5"></path>
+            <path d="M9 21.2c1.8-.9 4.2-.9 6 0"></path>
+          </svg>
+          <span data-text="driveLabel">Electromagnetic drive</span>
+        </span>
+        <span id="driveState" class="state-pill" data-text="driveOn">Perpetual</span>
+      </button>
+      <button id="nudgeBtn" class="control-btn" type="button">
+        <span class="control-lead">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 16L17 7M14 4l6 6.5"></path>
+            <path d="M7.5 7.5A7.5 7.5 0 0 1 18 9"></path>
+          </svg>
+          <span data-text="nudgeAction">Nudge trajectory</span>
+        </span>
+      </button>
+      <button id="calmBtn" class="control-btn" type="button">
+        <span class="control-lead">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 19h14M12 4v13"></path>
+            <circle cx="12" cy="8" r="1.8"></circle>
+          </svg>
+          <span data-text="calmAction">Rest sticks</span>
+        </span>
+      </button>
+      <button id="soundBtn" class="control-btn" type="button" aria-pressed="true">
+        <span class="control-lead">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M11 5L6.5 9H3v6h3.5L11 19V5z"></path>
+            <path id="soundWave1" d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+            <path id="soundWave2" d="M18.5 6a8.5 8.5 0 0 1 0 12"></path>
+            <path id="soundSlash" d="M16 9l5 6M21 9l-5 6" hidden></path>
+          </svg>
+          <span data-text="soundLabel">Bearing &amp; air whisper</span>
+        </span>
+        <span id="soundState" class="state-pill" data-text="soundOn">On</span>
+      </button>
+      <button id="fullscreenBtn" class="control-btn" type="button" hidden>
+        <span class="control-lead">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+          </svg>
+          <span id="fullscreenLabel" data-text="fullscreenEnter">Full screen</span>
+        </span>
+      </button>
+    </div>
     <div class="lang-row">
       <label for="language" data-text="language">Language</label>
       <select id="language" aria-label="Language"></select>
     </div>
     <button id="share" type="button" data-text="share">Share</button>
+    <section class="guide-box">
+      <h3 data-text="guideTitle">How to interact</h3>
+      <p data-text="guideBody">Grab, hold, or flick either brushed-aluminium rod to sculpt a new chaotic orbit. With Electromagnetic drive on, a hidden coil in the matte black base gently sustains perpetual motion; turn it off for pure inertia decay. Tap empty space anytime to show or hide the top bar.</p>
+      <p class="guide-note" data-text="audioHint">Keys: Space rests or resumes, N nudges, P toggles perpetual drive, M toggles whisper sound.</p>
+    </section>
     <!-- web:install -->
     <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
     <p data-text="browserUpdates"></p>
