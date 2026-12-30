@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "status": "confirmed",
   "device": "general",
-  "checkedVersion": "v001",
+  "checkedVersion": "v002",
   "sources": [
     {
       "id": "devices",
@@ -21,6 +21,15 @@
       "scope": "對照實物照片還原 A 字折角銀鋁星架、霧黑底座微倒影、偏心 T 字雙鋁棒與隱藏電磁續航，設定全收進問號彈窗",
       "reason": "保護現代美術館桌面動能雕塑的純粹視覺與沉浸感，並保留點擊空白處與鍵盤喚回頂列的可達性",
       "version": "v001"
+    },
+    {
+      "id": "real-backdrop-framing",
+      "kind": "approved",
+      "source": "docs/KNOWLEDGE.md",
+      "section": "真人定案摘要與代號",
+      "scope": "問號選單匯入或拖放／貼上實景背景照片、拉絲銀鋁雙棒與霧黑底座光學反射承影融合與借位構圖鎖定",
+      "reason": "讓雙棒擺真實融入使用者桌面環境，鎖定後手勢完全回到抓撥雙鋁棒零誤觸",
+      "version": "v002"
     }
   ],
   "tasks": [
@@ -94,10 +103,11 @@
     },
     {
       "id": "chrome-settings",
-      "name": "喚回沉浸頂列並操作問號彈窗內的電磁續航／純慣性切換、輕推、靜止、微風軸承音、18 語系、分享與離線下載",
+      "name": "喚回沉浸頂列並操作問號彈窗內的實景背景匯入與構圖鎖定、電磁續航／純慣性切換、輕推、靜止、微風軸承音、18 語系、分享與離線下載",
       "sources": [
         "devices",
-        "immersive-sculpture"
+        "immersive-sculpture",
+        "real-backdrop-framing"
       ],
       "environments": [
         {

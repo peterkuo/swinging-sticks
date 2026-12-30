@@ -797,6 +797,15 @@ uniform vec4 uStick2; // (shortX, shortY, longX, longY)
 uniform vec2 uPivot2; // (p2x, p2y)
 uniform float uPulse;
 uniform float uAA;
+uniform int uHasBg;
+uniform sampler2D uBgSharp;
+uniform sampler2D uBgBlur;
+uniform float uBgBlurAmt;
+uniform vec4 uBgUv;
+uniform vec4 uObjTrans;
+uniform vec3 uEnvAvg;
+uniform vec3 uEnvTop;
+uniform vec3 uEnvBot;
 
 out vec4 fragColor;
 
@@ -1064,21 +1073,47 @@ float satinConeTube(vec3 O, vec3 D, vec3 A, vec3 B, float rad, float coneSpread)
   return lobe * lobe * exp(-t * 1.25);
 }
 
+vec3 sampleRealBg(vec2 suv, float extraBlur) {
+  vec2 iuv = clamp(suv * uBgUv.xy + uBgUv.zw, 0.001, 0.999);
+  vec3 s = texture(uBgSharp, iuv).rgb;
+  vec3 b = texture(uBgBlur, iuv).rgb;
+  return mix(s, b, clamp(uBgBlurAmt + extraBlur, 0.0, 1.0));
+}
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
 // Studio environment lookup for realistic brushed anodized 6061-T6 aluminium
 vec3 studioMetalEnv(vec3 r, vec3 n) {
   // Overhead & front-left museum softboxes + rich steely studio contrast across curved metal walls
   float keyBox = smoothstep(0.46, 0.92, dot(r, normalize(vec3(-0.38, 0.74, 0.55))));
   float topStrip = smoothstep(0.36, 0.88, dot(r, normalize(vec3(0.16, 0.92, 0.35))));
   float fillRight = smoothstep(0.50, 0.93, dot(r, normalize(vec3(0.80, 0.28, 0.53))));
+  vec3 softboxLights =
+    vec3(1.00, 0.995, 0.985) * keyBox * 0.78 +
+    vec3(0.97, 0.985, 1.00) * topStrip * 0.46 +
+    vec3(0.93, 0.955, 1.00) * fillRight * 0.26;
+
+  if (uHasBg == 1) {
+    float rx = dot(r, uCamRight);
+    float ry = dot(r, uCamUp);
+    vec2 ruv = clamp(vec2(0.5 + 0.44 * rx, 0.5 + 0.44 * ry), 0.02, 0.98);
+    vec2 envUv = clamp(ruv * uBgUv.xy + uBgUv.zw, 0.002, 0.998);
+    vec3 photoSrgb = mix(texture(uBgSharp, envUv).rgb, texture(uBgBlur, envUv).rgb, 0.78);
+    vec3 photoLin = pow(max(photoSrgb, vec3(0.0)), vec3(2.2)) * 1.38;
+    vec3 envTint = mix(vec3(1.0), clamp(pow(max(uEnvAvg, vec3(0.08)), vec3(2.2)) * 2.4 + uEnvTop * 0.16 + uEnvBot * 0.10, 0.65, 1.45), 0.32);
+    return photoLin * envTint + softboxLights * 0.42;
+  }
+
   float frontBounce = smoothstep(0.15, 0.80, r.z) * 0.18;
   float skyGrad = mix(0.18, 0.64, clamp(r.y * 0.5 + 0.5, 0.0, 1.0));
   float plinthBounce = smoothstep(-0.02, -0.60, r.y) * 0.16;
 
   vec3 base = vec3(skyGrad - plinthBounce + frontBounce) * vec3(0.96, 0.975, 1.0);
-  base += vec3(1.00, 0.995, 0.985) * keyBox * 0.78;
-  base += vec3(0.97, 0.985, 1.00) * topStrip * 0.46;
-  base += vec3(0.93, 0.955, 1.00) * fillRight * 0.26;
-  return base;
+  return base + softboxLights;
 }
 
 vec3 shadeAluminium(vec3 p, vec3 n, vec3 rd, vec3 axis, float axialU, int matId) {
@@ -1112,7 +1147,8 @@ vec3 shadeAluminium(vec3 p, vec3 n, vec3 rd, vec3 axis, float axialU, int matId)
   float edgeRim = mix(0.21, 1.06, pow(ndv, 0.76));
 
   vec3 albedo = vec3(0.74, 0.755, 0.78) + microRough;
-  vec3 col = albedo * (0.24 + 0.48 * diff1 + 0.18 * diff2) * 0.48 + env * 0.56;
+  vec3 roomTint = uHasBg == 1 ? mix(vec3(1.0), clamp(uEnvAvg * 1.60 + uEnvTop * 0.12, 0.74, 1.34), 0.28) : vec3(1.0);
+  vec3 col = albedo * roomTint * (0.24 + 0.48 * diff1 + 0.18 * diff2) * 0.48 + env * 0.56;
   col *= edgeRim;
   col += vec3(1.0, 0.996, 0.99) * anisoSpec;
 
@@ -1145,7 +1181,15 @@ vec3 galleryBackdrop(vec3 ro, vec3 rd) {
   return col;
 }
 
-vec3 renderRay(vec3 ro, vec3 rd) {
+vec3 toneMap(vec3 c) {
+  // Neutral photographic filmic roll-off preserving crisp pure whites & rich matte blacks
+  c = max(c, vec3(0.0));
+  vec3 x = c * 1.03;
+  vec3 mapped = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
+  return pow(clamp(mapped, 0.0, 1.0), vec3(1.0 / 2.2));
+}
+
+vec3 renderRaySrgb(vec3 ro, vec3 rd, vec2 screenUV) {
   Hit best;
   best.t = 1e9;
   best.n = vec3(0.0, 1.0, 0.0);
@@ -1166,18 +1210,16 @@ vec3 renderRay(vec3 ro, vec3 rd) {
   hitPlinth(ro, rd, best);
   traceTubes(ro, rd, best);
 
-  vec3 bg = galleryBackdrop(ro, rd);
-  if (best.mat == MAT_NONE) return bg;
+  if (best.mat == MAT_NONE) {
+    if (uHasBg == 1) return sampleRealBg(screenUV, 0.0);
+    return toneMap(galleryBackdrop(ro, rd));
+  }
 
   vec3 p = ro + best.t * rd;
 
   if (best.mat == MAT_DESK) {
     // Seamless cyclorama fade into backdrop so zero artificial horizon line
     float distFade = smoothstep(2.4, 8.8, length(p.xz - vec2(0.0, 0.2)));
-    vec3 deskCol = vec3(0.922, 0.912, 0.892);
-    // Subtle studio overhead spotlight falloff on gallery pedestal
-    float spot = 1.0 - smoothstep(0.4, 3.6, length(p.xz * vec2(0.75, 1.05))) * 0.075;
-    deskCol *= spot;
 
     // 1) Analytical 2D rounded-rect multi-scale softbox shadow under matte black plinth
     float dTight = rrect2D(p.xz - vec2(0.015, -0.015), vec2(1.135, 0.475), 0.025);
@@ -1189,11 +1231,21 @@ vec3 renderRay(vec3 ro, vec3 rd) {
 
     // 2) Analytical 2D capsule penumbra shadows of stand & moving sticks on desk
     float stickShadow = evalTubeShadowsOnPlane(p.xz, DESK_Y);
+    float rawOcc = (1.0 - plinthShadow) * (1.0 - stickShadow * 0.72);
 
-    deskCol *= (1.0 - plinthShadow) * (1.0 - stickShadow * 0.72);
-    return mix(deskCol, bg, distFade);
+    if (uHasBg == 1) {
+      float occ = mix(rawOcc, 1.0, distFade);
+      return sampleRealBg(screenUV, 0.0) * mix(1.0, occ, 0.94);
+    }
+
+    vec3 bg = galleryBackdrop(ro, rd);
+    vec3 deskCol = vec3(0.922, 0.912, 0.892);
+    float spot = 1.0 - smoothstep(0.4, 3.6, length(p.xz * vec2(0.75, 1.05))) * 0.075;
+    deskCol *= spot * rawOcc;
+    return toneMap(mix(deskCol, bg, distFade));
   }
 
+  vec3 linCol;
   if (best.mat == MAT_PLINTH) {
     vec3 n = best.n;
     vec3 V = -rd;
@@ -1208,7 +1260,8 @@ vec3 renderRay(vec3 ro, vec3 rd) {
     float bevelSpec = pow(max(dot(n, H1), 0.0), 42.0) * 0.13;
     float fresnel = 0.025 + 0.14 * pow(1.0 - ndv, 4.0);
 
-    vec3 col = baseAlbedo * (0.48 + 0.65 * diff) + vec3(0.92, 0.94, 0.98) * bevelSpec;
+    vec3 envSpecTint = uHasBg == 1 ? mix(vec3(1.0), clamp(uEnvAvg * 1.65 + uEnvTop * 0.15, 0.75, 1.35), 0.35) : vec3(1.0);
+    vec3 col = baseAlbedo * envSpecTint * (0.48 + 0.65 * diff) + vec3(0.92, 0.94, 0.98) * envSpecTint * bevelSpec;
 
     // Continuous analytical cone-segment satin reflection on black plinth top (zero ghost lines!)
     if (n.y > 0.55) {
@@ -1225,6 +1278,15 @@ vec3 renderRay(vec3 ro, vec3 rd) {
       // Soft studio room ambient sheen + silver tube reflection on satin black anodized top
       vec3 roomSheen = vec3(0.012, 0.013, 0.015) * (0.5 + 0.5 * smoothstep(-0.45, 0.45, -p.z));
       vec3 tubeRefl = vec3(0.56, 0.58, 0.61) * rGlow * (0.14 + fresnel * 0.75);
+      if (uHasBg == 1) {
+        float rx = dot(reflDir, uCamRight);
+        float ry = dot(reflDir, uCamUp);
+        vec2 ruv = clamp(vec2(0.5 + 0.42 * rx, 0.5 + 0.42 * ry), 0.02, 0.98);
+        vec2 envUv = clamp(ruv * uBgUv.xy + uBgUv.zw, 0.002, 0.998);
+        vec3 envLin = pow(max(texture(uBgBlur, envUv).rgb, vec3(0.0)), vec3(2.2));
+        roomSheen = mix(roomSheen, envLin * (0.042 + fresnel * 0.20), 0.78);
+        tubeRefl *= envSpecTint;
+      }
       col += (roomSheen + tubeRefl) * topMask;
 
       // Deep velvety contact shadow pool around chevron tube entry points + dynamic stick shadows
@@ -1237,29 +1299,26 @@ vec3 renderRay(vec3 ro, vec3 rd) {
       float dCoil = length(p.xz);
       col += vec3(0.008, 0.012, 0.018) * uPulse * exp(-dCoil * dCoil * 14.0) * 0.25;
     } else {
+      if (uHasBg == 1) {
+        vec3 envSide = pow(max(uEnvAvg, vec3(0.0)), vec3(2.2));
+        col += envSide * fresnel * 0.09;
+      }
       col *= mix(0.35, 1.0, smoothstep(-0.35, -0.29, p.y));
     }
-    return col;
-  }
-
-  if (best.mat == MAT_AXLE) {
+    linCol = col;
+  } else if (best.mat == MAT_AXLE) {
     // Precision turned stainless micro-axle tucked in shadow between tubes
     float ndl = max(dot(best.n, normalize(vec3(-0.3, 0.7, 0.6))), 0.0);
-    return vec3(0.24, 0.25, 0.27) + vec3(0.42) * pow(ndl, 4.0);
+    linCol = vec3(0.24, 0.25, 0.27) + vec3(0.42) * pow(ndl, 4.0);
+  } else {
+    linCol = shadeAluminium(p, best.n, rd, best.axis, best.axialU, best.mat);
   }
-
-  return shadeAluminium(p, best.n, rd, best.axis, best.axialU, best.mat);
-}
-
-vec3 toneMap(vec3 c) {
-  // Neutral photographic filmic roll-off preserving crisp pure whites & rich matte blacks
-  c = max(c, vec3(0.0));
-  vec3 x = c * 1.03;
-  vec3 mapped = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
-  return pow(clamp(mapped, 0.0, 1.0), vec3(1.0 / 2.2));
+  return toneMap(linCol);
 }
 
 void main() {
+  float objScale = max(0.25, uObjTrans.z);
+  vec2 screenUV = gl_FragCoord.xy / uRes;
   vec3 sum = vec3(0.0);
   if (uAA > 1.5) {
     // 2x2 rotated-grid supersampling for razor-sharp sub-pixel metal silhouettes
@@ -1270,17 +1329,21 @@ void main() {
       vec2(-0.125,  0.375)
     );
     for (int i = 0; i < 4; i++) {
-      vec2 uv = (gl_FragCoord.xy + OFFS[i] - 0.5 * uRes) / uRes.y;
+      vec2 fragPt = gl_FragCoord.xy + OFFS[i];
+      vec2 objFrag = (fragPt - (vec2(0.5) + uObjTrans.xy) * uRes) / objScale + 0.5 * uRes;
+      vec2 uv = (objFrag - 0.5 * uRes) / uRes.y;
       vec3 rd = normalize(uv.x * uCamRight + uv.y * uCamUp + uFocal * uCamFwd);
-      sum += renderRay(uCamPos, rd);
+      sum += renderRaySrgb(uCamPos, rd, fragPt / uRes);
     }
     sum *= 0.25;
   } else {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+    vec2 objFrag = (gl_FragCoord.xy - (vec2(0.5) + uObjTrans.xy) * uRes) / objScale + 0.5 * uRes;
+    vec2 uv = (objFrag - 0.5 * uRes) / uRes.y;
     vec3 rd = normalize(uv.x * uCamRight + uv.y * uCamUp + uFocal * uCamFwd);
-    sum = renderRay(uCamPos, rd);
+    sum = renderRaySrgb(uCamPos, rd, screenUV);
   }
-  fragColor = vec4(toneMap(sum), 1.0);
+  float dither = (hash12(gl_FragCoord.xy) - hash12(gl_FragCoord.xy + vec2(17.3, 29.7))) / 255.0;
+  fragColor = vec4(clamp(sum + dither, 0.0, 1.0), 1.0);
 }`;
 
   let gl = null;
@@ -1385,7 +1448,16 @@ void main() {
       uStick2: context.getUniformLocation(prog, 'uStick2'),
       uPivot2: context.getUniformLocation(prog, 'uPivot2'),
       uPulse: context.getUniformLocation(prog, 'uPulse'),
-      uAA: context.getUniformLocation(prog, 'uAA')
+      uAA: context.getUniformLocation(prog, 'uAA'),
+      uHasBg: context.getUniformLocation(prog, 'uHasBg'),
+      uBgSharp: context.getUniformLocation(prog, 'uBgSharp'),
+      uBgBlur: context.getUniformLocation(prog, 'uBgBlur'),
+      uBgBlurAmt: context.getUniformLocation(prog, 'uBgBlurAmt'),
+      uBgUv: context.getUniformLocation(prog, 'uBgUv'),
+      uObjTrans: context.getUniformLocation(prog, 'uObjTrans'),
+      uEnvAvg: context.getUniformLocation(prog, 'uEnvAvg'),
+      uEnvTop: context.getUniformLocation(prog, 'uEnvTop'),
+      uEnvBot: context.getUniformLocation(prog, 'uEnvBot')
     };
     return true;
   }
@@ -1457,11 +1529,19 @@ void main() {
     const w = stage.width;
     const h = stage.height;
     c.save();
-    const bgGrad = c.createRadialGradient(w * 0.48, h * 0.42, h * 0.05, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-    bgGrad.addColorStop(0, '#f1efe8');
-    bgGrad.addColorStop(1, '#ddd9d0');
-    c.fillStyle = bgGrad;
-    c.fillRect(0, 0, w, h);
+    const hasRealBg = Boolean(backdrop && backdrop.draw2DBackground(c, w, h, false));
+    if (!hasRealBg) {
+      const bgGrad = c.createRadialGradient(w * 0.48, h * 0.42, h * 0.05, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      bgGrad.addColorStop(0, '#f1efe8');
+      bgGrad.addColorStop(1, '#ddd9d0');
+      c.fillStyle = bgGrad;
+      c.fillRect(0, 0, w, h);
+    } else {
+      const pose = backdrop.getPose();
+      c.translate(w * (0.5 + pose.objX), h * (0.5 + pose.objY));
+      c.scale(pose.objScale, pose.objScale);
+      c.translate(-w * 0.5, -h * 0.5);
+    }
 
     // Desk shadow
     const bFL = cam.project(-GEOM.baseHalfX, GEOM.baseBotY, GEOM.baseHalfZ);
@@ -1544,6 +1624,22 @@ void main() {
       gl.uniform1f(glUniforms.uPulse, sim.state.coilPulse);
       // 2x2 rotated-grid supersampling on hardware GPUs at standard DPR; 1x on Retina or software GL
       gl.uniform1f(glUniforms.uAA, (!isSoftwareGL && pixelDpr <= 1.35) ? 2.0 : 1.0);
+      if (backdrop) {
+        backdrop.bindWebGLTextures(gl, 0, 1);
+        const bu = backdrop.getWebGLUniforms(cssWidth, cssHeight);
+        gl.uniform1i(glUniforms.uHasBg, bu.active);
+        gl.uniform1i(glUniforms.uBgSharp, 0);
+        gl.uniform1i(glUniforms.uBgBlur, 1);
+        gl.uniform1f(glUniforms.uBgBlurAmt, bu.blur);
+        gl.uniform4fv(glUniforms.uBgUv, bu.uvTrans);
+        gl.uniform4fv(glUniforms.uObjTrans, bu.objTrans);
+        gl.uniform3fv(glUniforms.uEnvAvg, bu.envAvg);
+        gl.uniform3fv(glUniforms.uEnvTop, bu.envTop);
+        gl.uniform3fv(glUniforms.uEnvBot, bu.envBot);
+      } else {
+        gl.uniform1i(glUniforms.uHasBg, 0);
+        gl.uniform4f(glUniforms.uObjTrans, 0, 0, 1, 0);
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       return;
     }
@@ -1607,6 +1703,14 @@ void main() {
     }
   }
 
+  function requestFrame() {
+    if (document.hidden) return;
+    renderFrame();
+    if (!sim.state.atRest || sim.state.perpetual || sim.state.grabbed !== 0) {
+      ensureLoop();
+    }
+  }
+
   // =========================================================================
   // Immersive Top Bar (#chrome) & Direct Pointer Manipulation on Sticks
   // =========================================================================
@@ -1628,10 +1732,26 @@ void main() {
     }, delayMs);
   }
 
+  function scheduleChromeHide(delayMs = 2600) {
+    scheduleImmersive(delayMs);
+  }
+
   function wakeChrome() {
     setImmersive(false);
     scheduleImmersive(4200);
   }
+
+  // --- Real Photo Optical Backdrop & Framing Lock (v002) ---
+  const backdrop = typeof createRealBackdrop === 'function' ? createRealBackdrop({
+    slug: 'swinging-sticks',
+    mode: 'webgl',
+    dialog,
+    stageEl: stage,
+    showToast,
+    onChange: () => requestFrame(),
+    onEnterFraming: () => hideChrome(),
+    onExitFraming: () => scheduleChromeHide(2600)
+  }) : null;
 
   function ptSegDistCss(px, py, ax, ay, bx, by) {
     const vx = bx - ax;
@@ -1656,8 +1776,10 @@ void main() {
   function hitTestSticks(clientX, clientY, pointerType) {
     if (!stage) return null;
     const rect = stage.getBoundingClientRect();
-    const px = clientX - rect.left;
-    const py = clientY - rect.top;
+    const [ox, oy] = backdrop ? backdrop.toObjectClient(clientX, clientY, rect) : [clientX, clientY];
+    const px = ox - rect.left;
+    const py = oy - rect.top;
+    const objScale = backdrop && backdrop.isActive() ? Math.max(0.4, backdrop.getPose().objScale) : 1;
     const cam = getCamera(rect.width, rect.height);
     const kin = sim.computeKinematics();
 
@@ -1666,12 +1788,13 @@ void main() {
     const s2A = cam.project(kin.t2ShortX, kin.t2ShortY, GEOM.zStick2);
     const s2B = cam.project(kin.t2LongX, kin.t2LongY, GEOM.zStick2);
 
-    const hitThreshold = pointerType === 'touch' ? 46 : 30;
+    const hitThreshold = (pointerType === 'touch' ? 46 : 30) / objScale;
+    const tieMargin = 8 / objScale;
     const d2 = ptSegDistCss(px, py, s2A.x, s2A.y, s2B.x, s2B.y);
     const d1 = ptSegDistCss(px, py, s1A.x, s1A.y, s1B.x, s1B.y);
 
-    if (d2.dist <= hitThreshold && (d2.dist <= d1.dist + 8)) {
-      const wp = cam.screenToPlaneZ(clientX, clientY, rect, GEOM.zStick2);
+    if (d2.dist <= hitThreshold && (d2.dist <= d1.dist + tieMargin)) {
+      const wp = cam.screenToPlaneZ(ox, oy, rect, GEOM.zStick2);
       const dx = wp.x - kin.p2x;
       const dy = wp.y - kin.p2y;
       const rawAng = Math.atan2(dx, -dy);
@@ -1680,7 +1803,7 @@ void main() {
       return { which: 2, invert, angle: invert ? wrapAngle(rawAng + Math.PI) : rawAng };
     }
     if (d1.dist <= hitThreshold) {
-      const wp = cam.screenToPlaneZ(clientX, clientY, rect, GEOM.zStick1);
+      const wp = cam.screenToPlaneZ(ox, oy, rect, GEOM.zStick1);
       const dx = wp.x - kin.p1x;
       const dy = wp.y - kin.p1y;
       const rawAng = Math.atan2(dx, -dy);
@@ -1693,12 +1816,13 @@ void main() {
 
   function computeGrabAngle(clientX, clientY, which, invert) {
     const rect = stage.getBoundingClientRect();
+    const [ox, oy] = backdrop ? backdrop.toObjectClient(clientX, clientY, rect) : [clientX, clientY];
     const cam = getCamera(rect.width, rect.height);
     const kin = sim.computeKinematics();
     const planeZ = which === 2 ? GEOM.zStick2 : GEOM.zStick1;
     const pivX = which === 2 ? kin.p2x : kin.p1x;
     const pivY = which === 2 ? kin.p2y : kin.p1y;
-    const wp = cam.screenToPlaneZ(clientX, clientY, rect, planeZ);
+    const wp = cam.screenToPlaneZ(ox, oy, rect, planeZ);
     const dx = wp.x - pivX;
     const dy = wp.y - pivY;
     if (Math.hypot(dx, dy) < 0.04) {
@@ -1718,6 +1842,7 @@ void main() {
 
   if (stage) {
     stage.addEventListener('pointerdown', e => {
+      if (backdrop && backdrop.isFraming()) return;
       if (e.button !== undefined && e.button !== 0) return;
       if (activePointerId !== null) return;
       registerFirstGesture();
@@ -1742,6 +1867,7 @@ void main() {
     });
 
     stage.addEventListener('pointermove', e => {
+      if (backdrop && backdrop.isFraming()) return;
       if (e.pointerType === 'mouse' && activePointerId === null && e.clientY < 68) {
         wakeChrome();
       }
@@ -1801,6 +1927,7 @@ void main() {
     dialog.addEventListener('close', () => {
       if (document.activeElement === helpBtn) helpBtn.blur();
       scheduleImmersive(3800);
+      requestFrame();
     });
     dialog.addEventListener('click', e => {
       if (e.target === dialog) dialog.close();
@@ -1951,6 +2078,7 @@ void main() {
 
   // Capture Tab to wake #chrome immediately for keyboard navigation (R243)
   window.addEventListener('keydown', e => {
+    if (backdrop && backdrop.isFraming()) return;
     if (e.key === 'Tab') {
       setImmersive(false);
       clearTimeout(immersiveTimer);
@@ -1958,6 +2086,7 @@ void main() {
   }, true);
 
   window.addEventListener('keydown', e => {
+    if (backdrop && backdrop.isFraming()) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
     const inDialog = Boolean(dialog && dialog.open);
@@ -2041,8 +2170,8 @@ void main() {
     renderFrame();
   });
 
-  // Reload guard while user is actively holding a stick
-  globalThis.webAppCanReload = () => sim.state.grabbed === 0;
+  // Reload guard while user is actively holding a stick or adjusting backdrop framing
+  globalThis.webAppCanReload = () => sim.state.grabbed === 0 && !(backdrop && backdrop.isFraming());
 
   // Boot
   translate();

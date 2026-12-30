@@ -4,6 +4,7 @@
   --ink: #17191c;
   --ink-muted: #43484f;
   --accent: #1f242b;
+  --focus: #2b3848;
   --line: #e3e1d9;
   --radius: 12px;
   --tap-min: 44px;
@@ -184,7 +185,7 @@ button, select, #offline {
   touch-action: manipulation;
 }
 button:active { filter: brightness(.92); }
-:focus-visible { outline: 3px solid #2b3848; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 dialog {
   color: var(--ink);

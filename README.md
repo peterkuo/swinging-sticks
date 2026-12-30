@@ -5,6 +5,7 @@ A minimalist brushed-aluminium double-rotor kinetic desk sculpture for iPhone, i
 - **Authentic Geometry & Studio Light**: Renders an analytical brushed-aluminium chevron A-frame stand, a matte-satin black plinth with soft tube reflections, and two off-center cylindrical aluminium rods in three collision-free depth planes via WebGL 2 (with an automatic Canvas 2D fallback).
 - **Perpetual Electromagnetic Drive & Pure Inertia**: In Perpetual mode, a virtual sensing and drive coil hidden inside the black plinth gently tops up energy as the primary counterweight tail skims the base—sustaining anti-gravity hovers and chaotic 360° flips without diverging. Switch to Pure Inertia mode anytime in **?** to watch natural damping bring the rods to rest with zero idle CPU/GPU drain.
 - **Direct Touch & Whisper Audio**: Grab, hold, pose, or flick either aluminium rod directly with a finger or mouse, accompanied by subtle Web Audio air-cut and ceramic micro-bearing whispers (`Space` rests/resumes, `N` nudges, `P` toggles perpetual drive, `M` toggles sound).
+- **Real-Photo Optical Desk Backdrop & Framing Lock (`v002`)**: Import, drag-and-drop, or paste a photo of your own desk in **?** — the brushed-aluminium chevron stand, double rotors, and matte-satin black plinth reflect your room’s ambient light and cast seamless softbox shadows directly onto your photo. Align position, scale, and depth blur in Framing mode, then lock to touch and flick the rods right on your desk (stored 100% locally in `IndexedDB`).
 
 ## Page views
 
@@ -20,7 +21,7 @@ With the page focused, use Ctrl+S, ⌘S or **? → Download offline HTML**. Open
 
 For iPhone and iPad, use Safari’s Share menu and Add to Home Screen. For Android phones and tablets, open Chrome’s menu and choose Install or Add to Home screen. Launch once online to cache the app.
 
-Automatic uses the browser’s primary language or English if unsupported. Choose from 18 languages. Only local preferences (language, sound, drive mode) are stored in your browser.
+Automatic uses the browser’s primary language or English if unsupported. Choose from 18 languages. Only local preferences (language, sound, drive mode) and your optional local backdrop photo (`IndexedDB`) are stored in your browser.
 
 ## Version history
 
